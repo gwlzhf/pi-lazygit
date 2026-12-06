@@ -1,0 +1,327 @@
+{
+  "id": "t-939cbfa8",
+  "goal": "左侧列表支持独立的 Git 模式与普通目录模式：Git 模式保留已有修改文件平铺列表/带目录修改列表；普通目录模式用于浏览代码文件，在 Git 工程和非 Git 工程均可使用，提供明确模式切换且文件预览使用代码内容。",
+  "kind": "feature",
+  "complexity": "light",
+  "ui": true,
+  "finalStatus": "done",
+  "createdAt": "2026-10-07T13:25:33.413Z",
+  "finishedAt": "2026-10-07T13:48:02.682Z",
+  "projectDir": "C:\\Users\\lhc\\Documents\\pi-lazygit",
+  "flow": [
+    "CONTEXT",
+    "IMPLEMENT",
+    "BUILD",
+    "TEST",
+    "VERIFY"
+  ],
+  "customFlow": true,
+  "repairRounds": 0,
+  "criteria": [
+    {
+      "id": "c1",
+      "text": "Git 工程 m 可切换 Git 修改列表与普通目录，预览焦点也能切换；移除 f/a 显示快捷键",
+      "status": "pass",
+      "evidence": "Real source Pi m-toggle smoke from preview; f/a no render change. Native OpenTUI m host bindings smoke; 33 native route tests pass."
+    },
+    {
+      "id": "c2",
+      "text": "Git 模式 v 保留平铺/目录修改列表，scope 与 Git 操作保持正常",
+      "status": "pass",
+      "evidence": "Real Pi v list/tree roundtrip after m restore; complete Git/commit/push/history regressions pass. Clickable push footer smoke remains working."
+    },
+    {
+      "id": "c3",
+      "text": "普通目录可浏览未修改代码文件、当前内容、展开折叠，排除已删除文件",
+      "status": "pass",
+      "evidence": "Actual modified diff differs from ordinary current source; clean code visible; deleted path excluded; keyboard and OpenTUI mouse directory collapse/expand; 100/60/40 Pi and100/79/48 native frames within width/rowbounds."
+    },
+    {
+      "id": "c4",
+      "text": "非 Git 继续浏览代码，普通目录 Enter 不提交浏览项",
+      "status": "pass",
+      "evidence": "Actual filesystem source ordinary browsing tested both hosts; clean file Enter previews without commit. Controller direct commit rejected in directory; races pass."
+    },
+    {
+      "id": "c5",
+      "text": "模式展示、帮助、README 与简化键行为一致",
+      "status": "pass",
+      "evidence": "Production help/footer/native bindings updated to m/v, English and Chinese READMEs updated. Ordinary previews omit diff totals/checkboxes."
+    },
+    {
+      "id": "c6",
+      "text": "等价修改同步到 opencode-lazygit 并通过类型检查、回归与实际交互 smoke",
+      "status": "pass",
+      "evidence": "OpenCode equivalent native implementation and migrations, bun run check exit0 (306pass), actual OpenTUI rendered mouse/key smoke exit0."
+    },
+    {
+      "id": "c7",
+      "text": "两工程全部测试文件独立放 test/，源码无 *.test.ts/tsx，引用与测试命令可运行",
+      "status": "pass",
+      "evidence": "glob src/**/*.test.ts{,x} across both projects returns no files. Pi21test files, target20 including TSX, imports/configs/checks all pass."
+    },
+    {
+      "id": "c8",
+      "text": "有Git工作树默认Git模式且显示修改列表，无Git工作树默认普通目录模式",
+      "status": "pass",
+      "evidence": "Actual clean Git, unborn Git and noGit temp projects: Pi+OpenCode opening defaults smoke exit0. CleanGit shows no changed code by default until m; unbornGit shows untracked change list; noGit directly ordinary directory."
+    }
+  ],
+  "baselines": {
+    "typecheck": []
+  },
+  "scope": [
+    "src/contracts.ts",
+    "src/review-source.ts",
+    "src/ui/files-panel.ts",
+    "src/ui/presentation.ts",
+    "src/ui/files-panel.test.ts",
+    "src/review-source.test.ts",
+    "readme.md",
+    "c:/users/lhc/documents/opencode-lazygit/src",
+    "c:/users/lhc/documents/opencode-lazygit/readme.md",
+    "c:/users/lhc/documents/opencode-lazygit/readme.zh-cn.md",
+    "test",
+    "package.json",
+    "c:/users/lhc/documents/opencode-lazygit/src/contracts.ts",
+    "c:/users/lhc/documents/opencode-lazygit/src/review-source.ts",
+    "c:/users/lhc/documents/opencode-lazygit/src/ui/review-controller.ts",
+    "c:/users/lhc/documents/opencode-lazygit/src/ui/presentation.ts",
+    "c:/users/lhc/documents/opencode-lazygit/src/opencode/files-route.tsx",
+    "c:/users/lhc/documents/opencode-lazygit/test",
+    "c:/users/lhc/documents/opencode-lazygit/package.json",
+    "c:/users/lhc/documents/opencode-lazygit/tsconfig.json"
+  ],
+  "notes": [
+    "复用现有文件系统浏览及文件预览能力，避免第二套实现",
+    "实际运行交互路径并记录验收证据"
+  ],
+  "history": [
+    {
+      "node": "CONTEXT",
+      "status": "replan",
+      "summary": "需要跨 contracts/source/panel/presentation 与回归测试及双工程等价适配，3 文件限制不适用；TUI/OpenTUI 不使用 DOM elementFromPoint，按 controller input/render surface 验证。 现有 modified/all 过滤与 Git backend 绑定，普通目录需内容预览请求；目标 OpenCode 工程是不同宿主需适配同步。",
+      "at": "2026-10-07T13:27:38.058Z"
+    },
+    {
+      "node": "CONTEXT",
+      "status": "pass",
+      "summary": "无知识库命中。沿用 ViewMode modified/all 表示 Git/普通目录，保留 Git layout，添加 content 预览选项并处理切换请求取消；OpenCode 原生 controller 等价适配，非文件拷贝。两个独立实现 slice 已并行，主线程集成验证。",
+      "at": "2026-10-07T13:28:39.527Z"
+    },
+    {
+      "node": "IMPLEMENT",
+      "status": "replan",
+      "summary": "增加用户明确要求的测试目录隔离验收，不改变功能范围。 用户新增所有测试独立放 test/；Pi 21 个测试已按原 src 子目录迁移，AST 更新 imports，命令指向 ./test。目标同步迁移 ts/tsx 测试。",
+      "at": "2026-10-07T13:34:16.028Z"
+    },
+    {
+      "node": "IMPLEMENT",
+      "status": "replan",
+      "summary": "更新最新快捷键与明确默认行为验收，原默认初始化已吻合，增加实际默认场景取证。 用户明确显示键仅 m=Git/普通目录、v=Git文件列表/目录布局；默认Git工作树进入Git修改列表，无Git工作树进入普通目录。",
+      "at": "2026-10-07T13:45:54.760Z"
+    },
+    {
+      "node": "IMPLEMENT",
+      "status": "pass",
+      "summary": "双工程实现 Git/普通目录双模式，m 双向切换且移除 f/a 显示快捷键，v 保留 Git 修改平铺/目录布局；普通目录安全读取内容、取消同路径旧diff，目录项不提交。41个测试文件迁移到镜像 test/，配置/imports/双工程文档同步。默认 Git工作树→修改列表，非Git→目录，已有初始化符合最新要求且实测通过。",
+      "at": "2026-10-07T13:47:52.952Z"
+    },
+    {
+      "node": "BUILD",
+      "status": "pass",
+      "summary": "pi-lazygit: bun run check (tsc --noEmit + bun test ./test) → exit 0；opencode-lazygit: bun run check (tsc --noEmit + bun test ./test) → exit 0",
+      "at": "2026-10-07T13:47:52.954Z"
+    },
+    {
+      "node": "TEST",
+      "status": "pass",
+      "summary": "pi-lazygit: bun run check → exit 0；opencode-lazygit: bun run check → exit 0；Pi 351 pass/0 fail across21 files; OpenCode306 pass/0 fail across20files. context-mode RPC/background timeouts exceeded30sec; final full checks captured via Bun Eval subprocess streams, exit0.",
+      "at": "2026-10-07T13:48:02.679Z"
+    },
+    {
+      "node": "VERIFY",
+      "status": "pass",
+      "summary": "验收 8/8 通过；bun test/defaults-smoke.ts → exit 0；Actual TUI/OpenTUI renderers exercised, no browser DOM applicable. Host boundaries stub only theme/key registration/test terminal; real Git/filesystem source. All throwaway scripts and fixtures removed.；Both projects bun run check → exit 0",
+      "at": "2026-10-07T13:48:02.681Z"
+    }
+  ],
+  "artifacts": {
+    "CONTEXT": {
+      "summary": "无知识库命中。沿用 ViewMode modified/all 表示 Git/普通目录，保留 Git layout，添加 content 预览选项并处理切换请求取消；OpenCode 原生 controller 等价适配，非文件拷贝。两个独立实现 slice 已并行，主线程集成验证。",
+      "data": {
+        "files": [
+          "src/contracts.ts",
+          "src/review-source.ts",
+          "src/ui/files-panel.ts",
+          "src/ui/presentation.ts",
+          "src/ui/files-panel.test.ts",
+          "src/review-source.test.ts",
+          "README.md",
+          "C:/Users/lhc/Documents/opencode-lazygit/src",
+          "C:/Users/lhc/Documents/opencode-lazygit/README.md",
+          "C:/Users/lhc/Documents/opencode-lazygit/README.zh-CN.md"
+        ],
+        "baseline": {
+          "key": "typecheck",
+          "items": []
+        },
+        "evidence": [
+          {
+            "type": "note",
+            "note": "pi baseline missing tsc dependencies; installing frozen bun.lock. OpenCode baseline bun run typecheck exit 0."
+          }
+        ]
+      },
+      "at": "2026-10-07T13:28:39.527Z"
+    },
+    "IMPLEMENT": {
+      "summary": "双工程实现 Git/普通目录双模式，m 双向切换且移除 f/a 显示快捷键，v 保留 Git 修改平铺/目录布局；普通目录安全读取内容、取消同路径旧diff，目录项不提交。41个测试文件迁移到镜像 test/，配置/imports/双工程文档同步。默认 Git工作树→修改列表，非Git→目录，已有初始化符合最新要求且实测通过。",
+      "data": {
+        "files": [
+          "src/contracts.ts",
+          "src/review-source.ts",
+          "src/ui/files-panel.ts",
+          "src/ui/presentation.ts",
+          "test/",
+          "package.json",
+          "README.md",
+          "C:/Users/lhc/Documents/opencode-lazygit/src/contracts.ts",
+          "C:/Users/lhc/Documents/opencode-lazygit/src/review-source.ts",
+          "C:/Users/lhc/Documents/opencode-lazygit/src/ui/review-controller.ts",
+          "C:/Users/lhc/Documents/opencode-lazygit/src/ui/presentation.ts",
+          "C:/Users/lhc/Documents/opencode-lazygit/src/opencode/files-route.tsx",
+          "C:/Users/lhc/Documents/opencode-lazygit/test/",
+          "C:/Users/lhc/Documents/opencode-lazygit/package.json",
+          "C:/Users/lhc/Documents/opencode-lazygit/tsconfig.json",
+          "C:/Users/lhc/Documents/opencode-lazygit/README.md",
+          "C:/Users/lhc/Documents/opencode-lazygit/README.zh-CN.md"
+        ]
+      },
+      "at": "2026-10-07T13:47:52.952Z"
+    },
+    "BUILD": {
+      "summary": "pi-lazygit: bun run check (tsc --noEmit + bun test ./test) → exit 0；opencode-lazygit: bun run check (tsc --noEmit + bun test ./test) → exit 0",
+      "data": {
+        "evidence": [
+          {
+            "type": "command",
+            "cmd": "pi-lazygit: bun run check (tsc --noEmit + bun test ./test)",
+            "exit": 0
+          },
+          {
+            "type": "command",
+            "cmd": "opencode-lazygit: bun run check (tsc --noEmit + bun test ./test)",
+            "exit": 0
+          }
+        ],
+        "check": {
+          "key": "typecheck",
+          "items": []
+        }
+      },
+      "at": "2026-10-07T13:47:52.954Z"
+    },
+    "TEST": {
+      "summary": "pi-lazygit: bun run check → exit 0；opencode-lazygit: bun run check → exit 0；Pi 351 pass/0 fail across21 files; OpenCode306 pass/0 fail across20files. context-mode RPC/background timeouts exceeded30sec; final full checks captured via Bun Eval subprocess streams, exit0.",
+      "data": {
+        "evidence": [
+          {
+            "type": "command",
+            "cmd": "pi-lazygit: bun run check",
+            "exit": 0
+          },
+          {
+            "type": "command",
+            "cmd": "opencode-lazygit: bun run check",
+            "exit": 0
+          },
+          {
+            "type": "note",
+            "text": "Pi 351 pass/0 fail across21 files; OpenCode306 pass/0 fail across20files. context-mode RPC/background timeouts exceeded30sec; final full checks captured via Bun Eval subprocess streams, exit0."
+          },
+          {
+            "type": "command",
+            "cmd": "pi: bun test/mode-smoke.ts (temporary removed)",
+            "exit": 0
+          },
+          {
+            "type": "command",
+            "cmd": "opencode: bun --preload @opentui/solid/preload test/mode-smoke.tsx (temporary removed)",
+            "exit": 0
+          },
+          {
+            "type": "command",
+            "cmd": "bun test/defaults-smoke.ts (temporary removed)",
+            "exit": 0
+          }
+        ]
+      },
+      "at": "2026-10-07T13:48:02.679Z"
+    },
+    "VERIFY": {
+      "summary": "验收 8/8 通过；bun test/defaults-smoke.ts → exit 0；Actual TUI/OpenTUI renderers exercised, no browser DOM applicable. Host boundaries stub only theme/key registration/test terminal; real Git/filesystem source. All throwaway scripts and fixtures removed.；Both projects bun run check → exit 0",
+      "data": {
+        "results": [
+          {
+            "id": "c1",
+            "status": "pass",
+            "evidence": "Real source Pi m-toggle smoke from preview; f/a no render change. Native OpenTUI m host bindings smoke; 33 native route tests pass."
+          },
+          {
+            "id": "c2",
+            "status": "pass",
+            "evidence": "Real Pi v list/tree roundtrip after m restore; complete Git/commit/push/history regressions pass. Clickable push footer smoke remains working."
+          },
+          {
+            "id": "c3",
+            "status": "pass",
+            "evidence": "Actual modified diff differs from ordinary current source; clean code visible; deleted path excluded; keyboard and OpenTUI mouse directory collapse/expand; 100/60/40 Pi and100/79/48 native frames within width/rowbounds."
+          },
+          {
+            "id": "c4",
+            "status": "pass",
+            "evidence": "Actual filesystem source ordinary browsing tested both hosts; clean file Enter previews without commit. Controller direct commit rejected in directory; races pass."
+          },
+          {
+            "id": "c5",
+            "status": "pass",
+            "evidence": "Production help/footer/native bindings updated to m/v, English and Chinese READMEs updated. Ordinary previews omit diff totals/checkboxes."
+          },
+          {
+            "id": "c6",
+            "status": "pass",
+            "evidence": "OpenCode equivalent native implementation and migrations, bun run check exit0 (306pass), actual OpenTUI rendered mouse/key smoke exit0."
+          },
+          {
+            "id": "c7",
+            "status": "pass",
+            "evidence": "glob src/**/*.test.ts{,x} across both projects returns no files. Pi21test files, target20 including TSX, imports/configs/checks all pass."
+          },
+          {
+            "id": "c8",
+            "status": "pass",
+            "evidence": "Actual clean Git, unborn Git and noGit temp projects: Pi+OpenCode opening defaults smoke exit0. CleanGit shows no changed code by default until m; unbornGit shows untracked change list; noGit directly ordinary directory."
+          }
+        ],
+        "evidence": [
+          {
+            "type": "command",
+            "cmd": "bun test/defaults-smoke.ts",
+            "exit": 0
+          },
+          {
+            "type": "note",
+            "text": "Actual TUI/OpenTUI renderers exercised, no browser DOM applicable. Host boundaries stub only theme/key registration/test terminal; real Git/filesystem source. All throwaway scripts and fixtures removed."
+          },
+          {
+            "type": "command",
+            "cmd": "Both projects bun run check",
+            "exit": 0
+          }
+        ]
+      },
+      "at": "2026-10-07T13:48:02.681Z"
+    }
+  }
+}

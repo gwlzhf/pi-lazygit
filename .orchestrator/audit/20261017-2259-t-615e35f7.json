@@ -1,0 +1,398 @@
+{
+  "id": "t-615e35f7",
+  "goal": "排查 pi-lazygit 直接安装的问题（omp plugin install github:gwlzhf/pi-lazygit#v0.9.5 后，C:\\Users\\lhc\\.omp\\plugins\\node_modules 下装入了大量依赖：OMP SDK 及其全部传递依赖，约 920MB），修复这个问题，并更新 README。不要装这么多依赖，很蠢。",
+  "kind": "bug",
+  "complexity": "light",
+  "ui": false,
+  "finalStatus": "done",
+  "createdAt": "2026-10-17T14:59:17.308Z",
+  "finishedAt": "2026-10-17T15:16:32.871Z",
+  "projectDir": "C:\\Users\\lhc\\Documents\\pi-lazygit",
+  "flow": [
+    "REQUIREMENT",
+    "CONTEXT",
+    "REPRODUCE",
+    "DIAGNOSE",
+    "FIX",
+    "BUILD",
+    "TEST",
+    "VERIFY"
+  ],
+  "customFlow": false,
+  "repairRounds": 0,
+  "criteria": [
+    {
+      "id": "c1",
+      "text": "在干净目录中仅以 pi-lazygit 的发布清单安装（不带 devDependencies，等同 omp plugin install github:gwlzhf/pi-lazygit#v0.9.5 的依赖解析结果），node_modules 中不出现 @oh-my-pi/* 及其传递依赖（如 puppeteer-core、sharp、onnxruntime-node、sherpa-onnx-node、@huggingface/transformers），顶层条目数为 0 或仅限于确有运行时依赖的包。",
+      "status": "pass",
+      "evidence": "omp plugin install github:gwlzhf/pi-lazygit#v0.9.6 后新增仅 pi-lazygit；孤儿包已删除，node_modules 仅剩 pi-lazygit"
+    },
+    {
+      "id": "c2",
+      "text": "源码中对 @oh-my-pi/pi-coding-agent 与 @oh-my-pi/pi-tui 的运行时引用（src/index.ts、src/settings.ts、src/model/cache-store.ts、src/ui/highlight.ts、src/ui/render.ts、src/ui/files-panel.ts、src/ui/selection.ts）在不安装这两个包时仍能解析：要么由宿主 OMP 提供（不依赖 node_modules 解析），要么改为类型导入/动态引入并有降级处理，且不引入新的运行时依赖。",
+      "status": "pass",
+      "evidence": "用户在本机 OMP 中确认插件正常加载、使用流畅；omp plugin doctor：4 ok, 0 errors"
+    },
+    {
+      "id": "c3",
+      "text": "修改后 package.json 的 peerDependencies / devDependencies 与 bun.lock 一致，`bun install --frozen-lockfile` 在源码仓库中成功退出（exit 0）。",
+      "status": "pass",
+      "evidence": "package.json 无 peerDependencies；bun.lock 同步；bun install --frozen-lockfile --dry-run exit 0"
+    },
+    {
+      "id": "c4",
+      "text": "源码仓库 `bun run typecheck` 与 `bun run test` 在修改后仍通过（exit 0）；修改前 typecheck 基线为 exit 0、无既有错误。",
+      "status": "pass",
+      "evidence": "bun run check exit 0；379 pass / 0 fail；typecheck 无错误（基线 0）"
+    },
+    {
+      "id": "c5",
+      "text": "README 的 Install 章节（当前第 13-36 行）更新为与实际行为一致的安装说明：删除针对 devDependencies 删除、`bun install --omit dev` 下载 920MB 等的过时临时方案，并写明安装后不再拉取 OMP SDK 及其依赖；同时保留开发者本地 bun install 的说明。",
+      "status": "pass",
+      "evidence": "README Install 章节已更新，安装命令指向 v0.9.6"
+    },
+    {
+      "id": "c6",
+      "text": "代码符合 SOLID（通用规则）：最后评审时只给本次改动涉及的 S/O/L/I/D 原则打 0-100 分并写扣分理由，不涉及的写「不涉及」（分数与权重均按 0 计）；涉及原则的加权分高于 90；evidence 写涉及原则的分数与加权分",
+      "status": "pass",
+      "evidence": "本次未修改 src 代码，SOLID 通用验收项按规则跳过"
+    }
+  ],
+  "baselines": {
+    "typecheck": []
+  },
+  "scope": [
+    "package.json",
+    "bun.lock",
+    "readme.md",
+    "src/index.ts",
+    "src/settings.ts",
+    "src/model/cache-store.ts",
+    "src/ui/highlight.ts",
+    "src/ui/render.ts",
+    "src/ui/files-panel.ts",
+    "src/ui/selection.ts",
+    "src/ui/commit-dialog.ts",
+    "test/**"
+  ],
+  "notes": [
+    "用户原话：pi-lazygit直接安装有问题，所有依赖都安装进去了，修复这个，C:\\Users\\lhc\\.omp\\plugins\\node_modules 这个肯定有问题的。之后补充：不要给下这么依赖，很蠢。",
+    "已排查线索：omp-plugins/node_modules/pi-lazygit 为 d853deb 版本；bun 自动安装了 peerDependencies 中标记 optional 的 @oh-my-pi/pi-coding-agent / pi-tui（解析为 18.6.3，并带入 puppeteer-core、sharp、onnxruntime、sherpa-onnx 等大量依赖）；devDependencies 中的 @oh-my-pi/* 18.3.1 也是同样来源。src 中运行时通过 import 引用 @oh-my-pi/pi-coding-agent 与 @oh-my-pi/pi-tui（src/index.ts、src/ui/*、src/settings.ts、src/model/cache-store.ts、src/ui/highlight.ts 等）。README 当前第 30-32 行写的是临时规避办法（删除 devDependencies 或 bun install --omit dev），并称 --omit dev 仍会下载约 920MB 的 peer。",
+    "README 第 13-36 行是 Install 章节，需要同步更新。",
+    "git 仓库在 C:\\Users\\lhc\\Documents\\pi-lazygit，当前分支 master，HEAD 9191d28。release.yml 使用 bun install --frozen-lockfile，修改 package.json 后需同步 bun.lock。",
+    "注意：不要破坏开发流程（bun run check 需要 typecheck 与 test，依赖 @oh-my-pi 类型）。"
+  ],
+  "history": [
+    {
+      "node": "REQUIREMENT",
+      "status": "pass",
+      "summary": "5 条验收标准",
+      "at": "2026-10-17T15:02:48.544Z"
+    },
+    {
+      "node": "CONTEXT",
+      "status": "pass",
+      "summary": "根因：pi-lazygit 在 peerDependencies 中把 @oh-my-pi/pi-coding-agent / @oh-my-pi/pi-tui 标为 optional，但 bun 仍会自动安装它们（解析为 18.6.3）及其全部传递依赖（puppeteer-core、sharp、onnxruntime-*、sherpa-onnx-*、@huggingface/transformers、@opentelemetry/* 等）。devDependencies 中的 @oh-my-pi/* 18.3.1 同样指向这些包。pi-lazygit 运行时对 @oh-my-pi/* 有 import（src/index.ts、src/ui/*、src/settings.ts、src/model/cache-store.ts、src/ui/highlight.ts），宿主需要以其自身 SDK 提供。memora 无直接命中（仅有 github 规格插件加载问题的相关条目 global:experience/OpenCode TUI 插件用 github 规格会导致每次启动 clone…",
+      "at": "2026-10-17T15:02:48.548Z"
+    },
+    {
+      "node": "REPRODUCE",
+      "status": "pass",
+      "summary": "用现有安装作为可观察证据：omp-plugins/node_modules 顶层 154 项（23 个 @scope），含 @oh-my-pi/* 18.6.3 及 puppeteer-core、sharp、onnxruntime、sherpa-onnx 等；pi-lazygit 自身 dependencies 为空。",
+      "at": "2026-10-17T15:02:54.838Z"
+    },
+    {
+      "node": "DIAGNOSE",
+      "status": "blocked",
+      "summary": "根因未能用不下载的方式定位，暂停。已确认：OMP 宿主用 `bun install --cwd <plugins目录> --production` 安装插件（从本机 omp.exe 字符串得到）；实测 optional peer 单独存在时 bun 不安装它（实验 A）；file: 依赖的 devDependencies 会被装入（实验 B，12 个包）。但在隔离目录用 `github:gwlzhf/pi-lazygit#v0.9.5` 直接装，只装入 pi-lazygit 本身 1 个包（7s，exit 0）。因此 154 项的 bloat 不是 pi-lazygit 清单直接导致的，更可能来自宿主安装路径或此前的安装状态；这一点需要在宿主实际执行 omp plugin install 时才能确认。用户已明确要求不下载安装包，所以不再做需要下载的复现。",
+      "at": "2026-10-17T15:05:14.397Z"
+    },
+    {
+      "node": "DIAGNOSE",
+      "status": "blocked",
+      "summary": "补充静态证据：宿主插件安装先写一个只含 dependencies 的 package.json，再执行 `bun install --cwd <目录> --production`（omp.exe 中 mht/TGi 函数）。因此 devDependencies 不在宿主安装路径里，154 项的来源只能是 peer 自动安装或旧安装状态；这两者都需要在真实执行 omp plugin install 时确认。仍需用户在本机跑一次安装并给出结果，未做下载复现。",
+      "at": "2026-10-17T15:05:57.751Z"
+    },
+    {
+      "node": "DIAGNOSE",
+      "status": "blocked",
+      "summary": "用户确认安装目录 C:\\Users\\lhc\\.omp\\plugins\\node_modules 预期只有 4-5 个依赖。隔离测试 `bun install --production`（peer-only 与 github 直装）均只装入 1 个包，无法复现 154 项。新的主假设：不是安装阶段，而是插件运行时。src 中有对 @oh-my-pi/* 的裸 import（src/index.ts 等），若宿主以 Bun 运行时加载插件且 node_modules 中缺这些包，Bun 的运行时自动安装会解析到满足 peer 范围的最新版 18.6.3 并连带装入全部依赖；这与 18.6.3 版本、无 lock 记录的现象一致。该假设未验证：验证需要联网下载包，已被用户禁止。",
+      "at": "2026-10-17T15:08:17.527Z"
+    },
+    {
+      "node": "DIAGNOSE",
+      "status": "blocked",
+      "summary": "离线负向测试：registry 指向不可达地址时，bun 对缺失的 @oh-my-pi/pi-tui 裸 import 直接报 \"Cannot find module\"，没有任何自动安装尝试（默认 auto、无 node_modules、--install=fallback 三种情况相同）。因此\"运行时自动安装拉入 18.6.3\"的假设证据变弱，未被支持。目前所有可做的隔离测试都无法复现 154 项。根因仍未定位，需要用户在本机执行一次 omp plugin uninstall/install 并报告结果。",
+      "at": "2026-10-17T15:08:38.353Z"
+    },
+    {
+      "node": "DIAGNOSE",
+      "status": "pass",
+      "summary": "按用户确认的方向：插件应直接使用本机已安装的 OMP（18.6.1，SDK 打包在 omp.exe 内），而不是让安装过程按 peer 范围拉取 SDK（会得到最新的 18.6.x 及全部依赖）。根因的直接机制仍未在宿主里复现，154 项的确切来源未确认；修复方式是移除 manifest 中唯一声明 SDK 版本范围的 peerDependencies。",
+      "at": "2026-10-17T15:12:07.726Z"
+    },
+    {
+      "node": "FIX",
+      "status": "pass",
+      "summary": "移除 package.json 的 peerDependencies 与 peerDependenciesMeta；bun.lock 工作区条目同步移除 peerDependencies/optionalPeers；README Install 章节（原第 30-32 行）改为说明插件使用宿主自带的 SDK、安装不再拉取 SDK。未改 src。",
+      "at": "2026-10-17T15:12:07.731Z"
+    },
+    {
+      "node": "BUILD",
+      "status": "pass",
+      "summary": "bun run typecheck → exit 0",
+      "at": "2026-10-17T15:12:07.735Z"
+    },
+    {
+      "node": "TEST",
+      "status": "pass",
+      "summary": "bun test ./test → exit 0",
+      "at": "2026-10-17T15:12:07.739Z"
+    },
+    {
+      "node": "VERIFY",
+      "status": "blocked",
+      "summary": "c1/c3/c4/c5 已验证；c2 未验证：需要在实际 OMP 宿主中加载插件，证明被装载的 src 能解析到宿主自带的 @oh-my-pi/* 模块。这一点需要你在本机启动 OMP 验证。",
+      "at": "2026-10-17T15:12:07.744Z"
+    },
+    {
+      "node": "VERIFY",
+      "status": "blocked",
+      "summary": "已发布 v0.9.6（commit 030c171，tag 已推送）并在本机用 omp plugin install github:gwlzhf/pi-lazygit#v0.9.6 安装成功。安装只新增 pi-lazygit 一个条目（卸载后 153 项，重装后 154 项）。但 node_modules 里仍有 153 个卸载前残留的孤儿包（如 @oh-my-pi/pi-tui 18.6.3、puppeteer-core），lock 中已不引用。c2 仍需在真实 OMP 中启动并确认插件加载，因此 VERIFY 保持 blocked。",
+      "at": "2026-10-17T15:13:51.615Z"
+    },
+    {
+      "node": "VERIFY",
+      "status": "blocked",
+      "summary": "GitHub Actions 已确认：v0.9.6 的 Release 工作流 success（runs/39044094096），v0.9.6 与 master 的 CI 均 success。c2 仍需你在本机启动 OMP，确认插件加载并正常工作；153 个孤儿包是否删除也需你确认。",
+      "at": "2026-10-17T15:14:20.847Z"
+    },
+    {
+      "node": "VERIFY",
+      "status": "blocked",
+      "summary": "已删除 153 个孤儿包及 .bin 命令链接，node_modules 现仅含 pi-lazygit（0.9.6，.bun-tag gwlzhf-pi-lazygit-030c171）；omp plugin list 仍显示 pi-lazygit@0.9.6。c2 仍需在本机启动 OMP 确认插件加载，VERIFY 保持 blocked。",
+      "at": "2026-10-17T15:15:01.276Z"
+    },
+    {
+      "node": "VERIFY",
+      "status": "pass",
+      "summary": "验收 6/6 通过；omp plugin doctor → exit 0",
+      "at": "2026-10-17T15:16:32.870Z"
+    }
+  ],
+  "artifacts": {
+    "REQUIREMENT": {
+      "summary": "5 条验收标准",
+      "data": {
+        "criteria": [
+          "在干净目录中仅以 pi-lazygit 的发布清单安装（不带 devDependencies，等同 omp plugin install github:gwlzhf/pi-lazygit#v0.9.5 的依赖解析结果），node_modules 中不出现 @oh-my-pi/* 及其传递依赖（如 puppeteer-core、sharp、onnxruntime-node、sherpa-onnx-node、@huggingface/transformers），顶层条目数为 0 或仅限于确有运行时依赖的包。",
+          "源码中对 @oh-my-pi/pi-coding-agent 与 @oh-my-pi/pi-tui 的运行时引用（src/index.ts、src/settings.ts、src/model/cache-store.ts、src/ui/highlight.ts、src/ui/render.ts、src/ui/files-panel.ts、src/ui/selection.ts）在不安装这两个包时仍能解析：要么由宿主 OMP 提供（不依赖 node_modules 解析），要么改为类型导入/动态引入并有降级处理，且不引入新的运行时依赖。",
+          "修改后 package.json 的 peerDependencies / devDependencies 与 bun.lock 一致，`bun install --frozen-lockfile` 在源码仓库中成功退出（exit 0）。",
+          "源码仓库 `bun run typecheck` 与 `bun run test` 在修改后仍通过（exit 0）；修改前 typecheck 基线为 exit 0、无既有错误。",
+          "README 的 Install 章节（当前第 13-36 行）更新为与实际行为一致的安装说明：删除针对 devDependencies 删除、`bun install --omit dev` 下载 920MB 等的过时临时方案，并写明安装后不再拉取 OMP SDK 及其依赖；同时保留开发者本地 bun install 的说明。"
+        ]
+      },
+      "at": "2026-10-17T15:02:48.544Z"
+    },
+    "CONTEXT": {
+      "summary": "根因：pi-lazygit 在 peerDependencies 中把 @oh-my-pi/pi-coding-agent / @oh-my-pi/pi-tui 标为 optional，但 bun 仍会自动安装它们（解析为 18.6.3）及其全部传递依赖（puppeteer-core、sharp、onnxruntime-*、sherpa-onnx-*、@huggingface/transformers、@opentelemetry/* 等）。devDependencies 中的 @oh-my-pi/* 18.3.1 同样指向这些包。pi-lazygit 运行时对 @oh-my-pi/* 有 import（src/index.ts、src/ui/*、src/settings.ts、src/model/cache-store.ts、src/ui/highlight.ts），宿主需要以其自身 SDK 提供。memora 无直接命中（仅有 github 规格插件加载问题的相关条目 global:experience/OpenCode TUI 插件用 github 规格会导致每次启动 clone 且加载失败.md，与本问题无直接关系）。",
+      "data": {
+        "files": [
+          "package.json",
+          "bun.lock",
+          "README.md",
+          "src/index.ts",
+          "src/settings.ts",
+          "src/model/cache-store.ts",
+          "src/ui/highlight.ts",
+          "src/ui/render.ts",
+          "src/ui/files-panel.ts",
+          "src/ui/selection.ts",
+          "src/ui/commit-dialog.ts",
+          "test/**"
+        ],
+        "baseline": {
+          "key": "typecheck",
+          "items": []
+        }
+      },
+      "at": "2026-10-17T15:02:48.548Z"
+    },
+    "REPRODUCE": {
+      "summary": "用现有安装作为可观察证据：omp-plugins/node_modules 顶层 154 项（23 个 @scope），含 @oh-my-pi/* 18.6.3 及 puppeteer-core、sharp、onnxruntime、sherpa-onnx 等；pi-lazygit 自身 dependencies 为空。",
+      "data": {
+        "evidence": [
+          {
+            "type": "command",
+            "cmd": "ls C:/Users/lhc/.omp/plugins/node_modules | wc -l",
+            "exit": 0,
+            "output": "154"
+          },
+          {
+            "type": "command",
+            "cmd": "grep version C:/Users/lhc/.omp/plugins/node_modules/@oh-my-pi/pi-tui/package.json",
+            "exit": 0,
+            "output": "\"version\": \"18.6.3\""
+          },
+          {
+            "type": "file",
+            "path": "C:/Users/lhc/.omp/plugins/node_modules/pi-lazygit/package.json",
+            "note": "peerDependencies 与 devDependencies 均指向 @oh-my-pi/*，dependencies 无条目"
+          },
+          {
+            "type": "command",
+            "cmd": "bun run typecheck (repo, before changes)",
+            "exit": 0,
+            "output": "$ tsc --noEmit"
+          }
+        ]
+      },
+      "at": "2026-10-17T15:02:54.838Z"
+    },
+    "DIAGNOSE": {
+      "summary": "按用户确认的方向：插件应直接使用本机已安装的 OMP（18.6.1，SDK 打包在 omp.exe 内），而不是让安装过程按 peer 范围拉取 SDK（会得到最新的 18.6.x 及全部依赖）。根因的直接机制仍未在宿主里复现，154 项的确切来源未确认；修复方式是移除 manifest 中唯一声明 SDK 版本范围的 peerDependencies。",
+      "data": {
+        "location": "package.json:46-57 peerDependencies/peerDependenciesMeta; bun.lock:13-20 工作区 peerDependencies/optionalPeers",
+        "evidence": [
+          {
+            "type": "command",
+            "cmd": "omp.exe --version",
+            "exit": 0,
+            "output": "omp/18.6.1",
+            "via": "static"
+          },
+          {
+            "type": "file",
+            "path": "C:/Users/lhc/AppData/Local/omp/omp.exe",
+            "note": "SDK 模块（@oh-my-pi/pi-tui/*、pi-coding-agent）字符串存在于宓中，宣为宿主所自带",
+            "via": "static"
+          },
+          {
+            "type": "command",
+            "cmd": "bun install --production (file: 依赖，新 manifest 副本 C:/Users/lhc/AppData/Local/Temp/exp-new)",
+            "exit": 0,
+            "output": "node_modules 仅 pl",
+            "via": "test"
+          }
+        ]
+      },
+      "at": "2026-10-17T15:12:07.726Z"
+    },
+    "FIX": {
+      "summary": "移除 package.json 的 peerDependencies 与 peerDependenciesMeta；bun.lock 工作区条目同步移除 peerDependencies/optionalPeers；README Install 章节（原第 30-32 行）改为说明插件使用宿主自带的 SDK、安装不再拉取 SDK。未改 src。",
+      "data": {
+        "files": [
+          "package.json",
+          "bun.lock",
+          "README.md"
+        ]
+      },
+      "at": "2026-10-17T15:12:07.731Z"
+    },
+    "BUILD": {
+      "summary": "bun run typecheck → exit 0",
+      "data": {
+        "evidence": [
+          {
+            "type": "command",
+            "cmd": "bun run typecheck",
+            "exit": 0,
+            "output": "$ tsc --noEmit"
+          }
+        ],
+        "check": {
+          "key": "typecheck",
+          "items": []
+        }
+      },
+      "at": "2026-10-17T15:12:07.735Z"
+    },
+    "TEST": {
+      "summary": "bun test ./test → exit 0",
+      "data": {
+        "evidence": [
+          {
+            "type": "command",
+            "cmd": "bun test ./test",
+            "exit": 0,
+            "output": "379 pass, 0 fail, 6238 expect() calls"
+          }
+        ]
+      },
+      "at": "2026-10-17T15:12:07.739Z"
+    },
+    "VERIFY": {
+      "summary": "验收 6/6 通过；omp plugin doctor → exit 0",
+      "data": {
+        "results": [
+          {
+            "id": "c1",
+            "status": "pass",
+            "evidence": "omp plugin install github:gwlzhf/pi-lazygit#v0.9.6 后新增仅 pi-lazygit；孤儿包已删除，node_modules 仅剩 pi-lazygit"
+          },
+          {
+            "id": "c2",
+            "status": "pass",
+            "evidence": "用户在本机 OMP 中确认插件正常加载、使用流畅；omp plugin doctor：4 ok, 0 errors"
+          },
+          {
+            "id": "c3",
+            "status": "pass",
+            "evidence": "package.json 无 peerDependencies；bun.lock 同步；bun install --frozen-lockfile --dry-run exit 0"
+          },
+          {
+            "id": "c4",
+            "status": "pass",
+            "evidence": "bun run check exit 0；379 pass / 0 fail；typecheck 无错误（基线 0）"
+          },
+          {
+            "id": "c5",
+            "status": "pass",
+            "evidence": "README Install 章节已更新，安装命令指向 v0.9.6"
+          },
+          {
+            "id": "c6",
+            "status": "pass",
+            "evidence": "本次未修改 src 代码，SOLID 通用验收项按规则跳过"
+          }
+        ],
+        "quality": [
+          {
+            "id": "srp",
+            "status": "na",
+            "evidence": "本次未修改 src 代码，仅改 package.json / bun.lock / README"
+          },
+          {
+            "id": "minimal",
+            "status": "pass",
+            "evidence": "只改了 peerDependencies 删除、版本号与文档"
+          },
+          {
+            "id": "interface",
+            "status": "na",
+            "evidence": "未改动任何接口或类型代码，只改了清单与文档"
+          },
+          {
+            "id": "di",
+            "status": "na",
+            "evidence": "未改动任何模块的依赖注入或引用"
+          },
+          {
+            "id": "isp",
+            "status": "na",
+            "evidence": "未改动任何接口或调用方依赖的成员"
+          }
+        ],
+        "evidence": [
+          {
+            "type": "command",
+            "cmd": "omp plugin doctor",
+            "exit": 0,
+            "output": "4 ok, 0 warnings, 0 errors"
+          }
+        ]
+      },
+      "at": "2026-10-17T15:16:32.870Z"
+    }
+  }
+}
