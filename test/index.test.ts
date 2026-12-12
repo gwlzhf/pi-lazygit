@@ -249,6 +249,7 @@ test("registers /files, Ctrl+Alt+D, and session lifecycle handlers", () => {
   expect(harness.shortcuts.get("alt+shift+d")).toBeUndefined();
   expect(harness.shortcuts.get("ctrl+f")).toBeUndefined();
   expect(harness.shortcuts.get("alt+shift+f")).toBeUndefined();
+  expect(harness.shortcuts.get("alt+q")).toBeUndefined();
   expect(harness.shortcuts.get("ctrl+shift+g")).toBeUndefined();
   expect(harness.lifecycle.get("session_start")).toBeDefined();
 

@@ -309,16 +309,11 @@ export class FilesPanel implements Component {
   #previewScroll = 0;
   #refreshLoading = false;
   #refreshError: string | undefined;
-  #watchError: string | undefined;
   #refreshController: AbortController | undefined;
   #previewController: AbortController | undefined;
-  #watchController: AbortController | undefined;
   #refreshGeneration = 0;
   #previewGeneration = 0;
-  #watchGeneration = 0;
-  #refreshTimer: NodeJS.Timeout | undefined;
   #refreshQueued = false;
-  #previewInvalidated = true;
   #treeRatio: number;
   #treeCollapsed: boolean;
   #diffLayout: DiffLayout;
@@ -527,7 +522,6 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
     }
     if (this.#helpOpen) return;
     if (matchesKey(data, "f5") || matchesKey(data, "r")) {
-      // Queued rather than immediate: watching can have a refresh in flight.
       this.#queueRefresh();
       return;
     }
@@ -679,17 +673,11 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
     this.#previewGeneration += 1;
     this.#historyGeneration += 1;
     this.#commitDiffGeneration += 1;
-    this.#watchGeneration += 1;
-    if (this.#refreshTimer !== undefined) {
-      clearTimeout(this.#refreshTimer);
-    }
-    this.#refreshTimer = undefined;
     this.#refreshQueued = false;
     this.#refreshController?.abort();
     this.#previewController?.abort();
     this.#historyController?.abort();
     this.#commitDiffController?.abort();
-    this.#watchController?.abort();
     this.#branchController?.abort();
     this.#commitController?.abort();
     this.#amendController?.abort();
@@ -706,7 +694,6 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
     this.#previewController = undefined;
     this.#historyController = undefined;
     this.#commitDiffController = undefined;
-    this.#watchController = undefined;
     this.#branchController = undefined;
     this.#switchController = undefined;
     this.#revertController = undefined;
@@ -1122,27 +1109,7 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
     return Math.max(1, Math.max(4, this.#panelRows || Math.floor(this.#tui.terminal.rows)) - 3);
   }
 
-  #queueRefresh(debounce = false): void {
-    if (this.#disposed || this.#doneCalled) return;
-    if (!debounce) this.#previewInvalidated = true;
-    if (debounce) {
-      if (this.#refreshTimer !== undefined) clearTimeout(this.#refreshTimer);
-      this.#refreshTimer = setTimeout(() => {
-        this.#refreshTimer = undefined;
-        if (this.#commitController !== undefined || this.#amendController !== undefined || this.#pushController !== undefined) {
-          this.#refreshQueued = true;
-          return;
-        }
-        this.#startQueuedRefresh();
-      }, 150);
-      return;
-    }
-    if (this.#refreshTimer !== undefined) clearTimeout(this.#refreshTimer);
-    this.#refreshTimer = undefined;
-    this.#startQueuedRefresh();
-  }
-
-  #startQueuedRefresh(): void {
+  #queueRefresh(): void {
     if (this.#disposed || this.#doneCalled) return;
     if (this.#refreshController !== undefined) {
       this.#refreshQueued = true;
@@ -1154,11 +1121,9 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
   #beginRefresh(): void {
     if (this.#disposed || this.#doneCalled || this.#refreshController !== undefined) return;
     const generation = ++this.#refreshGeneration;
-    const refreshPreview = this.#previewInvalidated;
-    this.#previewInvalidated = false;
     if (this.#leftMode === "log") {
       this.#cancelCommitDiff();
-    } else if (refreshPreview) {
+    } else {
       this.#previewGeneration += 1;
       this.#previewController?.abort();
       this.#previewController = undefined;
@@ -1189,11 +1154,9 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
         }
         this.#ensureCommitSelection();
         if (project.kind === "git") {
-          this.#installWatch();
           if (this.#leftMode === "log") this.#beginHistory();
-          else this.#rebuildRows(refreshPreview);
+          else this.#rebuildRows(true);
         } else {
-          this.#stopWatch();
           if (this.#leftMode === "log") this.#leftMode = "files";
           this.#rebuildRows(true);
         }
@@ -1221,48 +1184,12 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
     return !this.#disposed && generation === this.#refreshGeneration && this.#refreshController === controller;
   }
 
-  #installWatch(): void {
-    if (this.#watchController !== undefined || this.#disposed) return;
-    const generation = ++this.#watchGeneration;
-    const controller = new AbortController();
-    this.#watchController = controller;
-    void this.#source.watch({
-      signal: controller.signal,
-      onChange: path => {
-        if (!this.#isCurrentWatch(generation, controller)) return;
-        const selectedPath = this.#previewPath;
-        if (path === undefined || path === selectedPath || selectedPath?.startsWith(`${path}/`)
-          || path === ".gitattributes" || path?.endsWith("/.gitattributes")) {
-          this.#previewInvalidated = true;
-        }
-        this.#queueRefresh(true);
-      },
-      onError: error => this.#setWatchError(error, generation, controller),
-    }).catch(error => this.#setWatchError(error, generation, controller));
-  }
-
-  #stopWatch(): void {
-    this.#watchGeneration += 1;
-    this.#watchController?.abort();
-    this.#watchController = undefined;
-  }
-  #pauseWatchAndRefresh(): void {
+  #cancelRefresh(): void {
     this.#refreshGeneration += 1;
     this.#refreshController?.abort();
     this.#refreshController = undefined;
     this.#refreshLoading = false;
     this.#refreshQueued = false;
-    this.#stopWatch();
-  }
-
-  #isCurrentWatch(generation: number, controller: AbortController): boolean {
-    return !this.#disposed && generation === this.#watchGeneration && this.#watchController === controller && !controller.signal.aborted;
-  }
-
-  #setWatchError(error: unknown, generation: number, controller: AbortController): void {
-    if (!this.#isCurrentWatch(generation, controller) || isAbort(error, controller.signal)) return;
-    this.#watchError = errorMessage(error);
-    this.#requestRender();
   }
 
   #toggleLeftMode(): void {
@@ -1510,7 +1437,6 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
     this.#refreshController?.abort();
     this.#refreshController = undefined;
     this.#refreshLoading = false;
-    this.#stopWatch();
     const generation = ++this.#switchGeneration;
     const controller = new AbortController();
     this.#switchController = controller;
@@ -1532,7 +1458,6 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
         this.#switchController = undefined;
         this.#branchSwitching = undefined;
         this.#branchError = errorMessage(error);
-        this.#installWatch();
         this.#requestRender();
       },
     );
@@ -1628,7 +1553,7 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
   #executeRevert(dialog: RevertPlan): void {
     const paths = [...dialog.paths];
     if (paths.length === 0 || this.#revertController !== undefined) return;
-    this.#pauseWatchAndRefresh();
+    this.#cancelRefresh();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error(`revert timed out after ${this.#commitTimeoutMs}ms`)), this.#commitTimeoutMs);
     timer.unref?.();
@@ -1647,7 +1572,6 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
         // The reverted paths are gone from the change set, so what is left is a
         // fresh choice rather than the selection the confirmation described.
         this.#resetSelectionAfterRefresh = true;
-        this.#installWatch();
         this.#queueRefresh();
         this.#requestRender();
       },
@@ -1719,7 +1643,7 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
     const timer = setTimeout(() => controller.abort(new Error(`commit timed out after ${this.#commitTimeoutMs}ms`)), this.#commitTimeoutMs);
     timer.unref?.();
     this.#commitTimer = timer;
-    this.#pauseWatchAndRefresh();
+    this.#cancelRefresh();
     this.#commitController = controller;
     this.#commitDialog = { kind: "confirm", message, cursor: [...message].length, noVerify, output: "Committing…" };
     void this.#source.commit({ message, paths, noVerify, signal: controller.signal }).then(
@@ -1812,7 +1736,7 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
 
   #executeAmend(dialog: { subject: string; body?: string; noVerify: boolean; pushed: boolean }): void {
     if (dialog.subject.trim().length === 0 || this.#amendController !== undefined) return;
-    this.#pauseWatchAndRefresh();
+    this.#cancelRefresh();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error(`amend timed out after ${this.#commitTimeoutMs}ms`)), this.#commitTimeoutMs);
     timer.unref?.();
@@ -1832,7 +1756,6 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
         this.#amendDialog = undefined;
         this.#copyNotice = `Amended message: ${result.subject}`;
         if (dialog.pushed) this.#amendError = "This commit was already pushed; do not force-push";
-        this.#installWatch();
         this.#queueRefresh();
         this.#requestRender();
       },
@@ -1918,7 +1841,7 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
 
   #executePush(plan: PushPlan): void {
     if (plan.upstream === undefined || plan.behind > 0 || this.#pushController !== undefined) return;
-    this.#pauseWatchAndRefresh();
+    this.#cancelRefresh();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error(`push timed out after ${this.#pushTimeoutMs}ms`)), this.#pushTimeoutMs);
     timer.unref?.();
@@ -1934,7 +1857,6 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
         this.#pushPlan = undefined;
         this.#pushConfirmation = "";
         this.#pushConfirmationCursor = 0;
-        this.#installWatch();
         this.#queueRefresh();
         this.#requestRender();
       },
@@ -1980,7 +1902,6 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
     this.#amendDialog = undefined;
     this.#revertDialog = undefined;
     this.#pushStage = undefined;
-    this.#installWatch();
     this.#queueRefresh();
     this.#requestRender();
   }
@@ -2300,6 +2221,7 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
       signal: controller.signal,
       diffContext: this.#diffContext,
       mode: this.#directoryMode() ? "content" : "diff",
+      ...(this.#snapshot?.kind === "git" && !this.#directoryMode() ? { snapshot: this.#snapshot } : {}),
     }).then(
       result => {
         if (!this.#isCurrentPreview(generation, controller, path)) return;
@@ -2314,7 +2236,7 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
           this.#clearSelection();
           this.#preview = result.path === path ? result : { ...result, path };
         }
-        // A background refresh must not jump a reader back to the first line.
+        // A manual refresh must not jump a reader back to the first line.
         // Rendering clamps the position if the updated file became shorter.
         this.#requestRender();
       },
@@ -2815,7 +2737,6 @@ if (this.#commitDialog !== undefined || this.#amendDialog !== undefined || this.
     else if (this.#revertNotice !== undefined) pieces.push(this.#revertNotice);
     else if (this.#revertError !== undefined) pieces.push(`revert error: ${this.#revertError}`);
     else if (this.#refreshError !== undefined) pieces.push(`error: ${this.#refreshError}`);
-    else if (this.#watchError !== undefined) pieces.push(`watch error: ${this.#watchError}`);
     else if (this.#leftMode === "log" && this.#historyLoading) pieces.push("loading history");
     else if (this.#leftMode === "log" && this.#commitDiffLoading) pieces.push("loading commit");
     else if (this.#previewLoading) pieces.push("loading preview");
