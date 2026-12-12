@@ -699,12 +699,12 @@ describe("FilesPanel state machine", () => {
     expect(visible).not.toContain("file-0.ts");
   });
 
-  test("installs a watcher only after resolving a Git snapshot", async () => {
+  test("never starts background watchers in Git or filesystem mode", async () => {
     const git = harness();
     git.panel.start();
     git.source.refreshCalls[0]?.value.resolve(snapshot());
     await settle();
-    expect(git.source.watchCalls).toHaveLength(1);
+    expect(git.source.watchCalls).toHaveLength(0);
 
     const filesystem = harness();
     filesystem.panel.start();
@@ -714,83 +714,6 @@ describe("FilesPanel state machine", () => {
 
     git.panel.dispose();
     filesystem.panel.dispose();
-  });
-
-  test("debounces watcher invalidations for 150ms", async () => {
-    vi.useFakeTimers();
-    const { panel, source } = harness();
-    try {
-      panel.start();
-      source.refreshCalls[0]?.value.resolve(snapshot());
-      await settle();
-      expect(source.watchCalls).toHaveLength(1);
-
-      const watch = source.watchCalls[0];
-      watch?.onChange();
-      for (let index = 0; index < 9; index += 1) watch?.onChange();
-      vi.advanceTimersByTime(149);
-      expect(source.refreshCalls).toHaveLength(1);
-      vi.advanceTimersByTime(1);
-      expect(source.refreshCalls).toHaveLength(2);
-    } finally {
-      panel.dispose();
-      vi.useRealTimers();
-    }
-  });
-
-  test("coalesces watcher invalidations while a refresh is running", async () => {
-    vi.useFakeTimers();
-    const { panel, source } = harness();
-    try {
-      panel.start();
-      source.refreshCalls[0]?.value.resolve(snapshot());
-      await settle();
-      expect(source.watchCalls).toHaveLength(1);
-
-      const watch = source.watchCalls[0];
-      watch?.onChange();
-      vi.advanceTimersByTime(150);
-      const running = source.refreshCalls[1];
-      expect(source.refreshCalls).toHaveLength(2);
-      expect(running?.signal.aborted).toBe(false);
-
-      watch?.onChange();
-      watch?.onChange();
-      watch?.onChange();
-      vi.advanceTimersByTime(150);
-      expect(source.refreshCalls).toHaveLength(2);
-      expect(running?.signal.aborted).toBe(false);
-
-      running?.value.resolve(snapshot());
-      await settle();
-      vi.advanceTimersByTime(150);
-      expect(source.refreshCalls).toHaveLength(3);
-    } finally {
-      panel.dispose();
-      vi.useRealTimers();
-    }
-  });
-
-  test("watch errors preserve the preview and leave manual refresh available", async () => {
-    const { panel, source } = harness(100, 6);
-    panel.start();
-    source.refreshCalls[0]?.value.resolve(snapshot());
-    await settle();
-    panel.handleInput("\x1b[B");
-    source.previewCalls.at(-1)?.value.resolve(preview("src/a.ts", "text", ["stable preview"]));
-    await settle();
-    expect(source.watchCalls).toHaveLength(1);
-
-    source.watchCalls[0]?.onError(new Error("\x1b[31mwatch failed\x1b[0m"));
-    await settle();
-    const rendered = panel.render(100).join("\n");
-    expect(rendered).toContain("stable preview");
-    expect(rendered).toContain("watch error: watch failed");
-
-    panel.handleInput("r");
-    expect(source.refreshCalls).toHaveLength(2);
-
-    panel.dispose();
   });
 
   test("log selection aborts the old request and displays the selected commit diff", async () => {
@@ -863,7 +786,7 @@ describe("FilesPanel state machine", () => {
       entries[0]!.oid,
     ]);
   });
-  test("dispose aborts watcher, refresh, history, preview, and commit-diff work idempotently", async () => {
+  test("dispose aborts refresh, history, preview, and commit-diff work idempotently", async () => {
     const refreshing = harness();
     refreshing.panel.start();
     refreshing.panel.dispose();
@@ -910,10 +833,8 @@ describe("FilesPanel state machine", () => {
     });
     await settle();
     const pendingCommit = logging.source.commitDiffCalls[0];
-    const watch = logging.source.watchCalls[0];
     logging.panel.dispose();
     logging.panel.dispose();
-    expect(watch?.signal.aborted).toBe(true);
     expect(pendingCommit?.signal.aborted).toBe(true);
   });
 });
@@ -952,7 +873,7 @@ describe("FilesPanel branches, help, and primary movement", () => {
     expect(source.switchBranchCalls).toHaveLength(1);
   });
 
-  test("failed branch switches stay in Branches with sanitized error and watcher recovery", async () => {
+  test("failed branch switches stay in Branches with sanitized error without starting a watcher", async () => {
     const { panel, source } = harness(140, 7);
     panel.start();
     source.refreshCalls[0]?.value.resolve(snapshot());
@@ -970,10 +891,10 @@ describe("FilesPanel branches, help, and primary movement", () => {
     expect(rendered).toContain("Branches");
     expect(rendered).toContain("would overwrite local changes");
     expect(rendered).not.toContain("\x1b[31m");
-    expect(source.watchCalls).toHaveLength(2);
+    expect(source.watchCalls).toHaveLength(0);
   });
 
-  test("successful branch switches return to Files and restart watch after refresh", async () => {
+  test("successful branch switches return to Files and refresh without watching", async () => {
     const { panel, source } = harness(80, 7);
     panel.start();
     source.refreshCalls[0]?.value.resolve(snapshot());
@@ -990,7 +911,7 @@ describe("FilesPanel branches, help, and primary movement", () => {
     source.refreshCalls[1]?.value.resolve(snapshot({ currentBranch: "feature/ui" }));
     await settle();
     expect(panel.render(80).join("\n")).toContain("Files");
-    expect(source.watchCalls).toHaveLength(2);
+    expect(source.watchCalls).toHaveLength(0);
   });
 
   test("clicking a branch selects it without switching", async () => {
@@ -2383,12 +2304,11 @@ describe("FilesPanel write operations", () => {
     panel.dispose();
   });
 
-  test("push failure reinstalls its watcher and a canceled pending plan ignores late resolution", async () => {
+  test("push failure does not start a watcher and a canceled pending plan ignores late resolution", async () => {
     const failed = harness(100, 8);
     failed.panel.start();
     failed.source.refreshCalls[0]?.value.resolve(snapshot());
     await settle();
-    const originalWatch = failed.source.watchCalls[0];
     failed.panel.handleInput("P");
     failed.source.pushPlanCalls[0]?.value.resolve({
       branch: "main",
@@ -2402,11 +2322,10 @@ describe("FilesPanel write operations", () => {
     failed.panel.handleInput("y");
     for (const character of "main") failed.panel.handleInput(character);
     failed.panel.handleInput("\r");
-    expect(originalWatch?.signal.aborted).toBe(true);
     failed.source.pushCalls[0]?.value.reject(new Error("remote unavailable"));
     await settle();
     expect(failed.panel.render(100).join("\n")).toContain("remote unavailable");
-    expect(failed.source.watchCalls).toHaveLength(2);
+    expect(failed.source.watchCalls).toHaveLength(0);
     failed.source.refreshCalls[1]?.value.resolve(snapshot());
     await settle();
     failed.panel.dispose();

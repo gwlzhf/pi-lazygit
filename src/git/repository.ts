@@ -14,6 +14,7 @@ import {
   type CommitOptions,
   type CommitResult,
   type FilePreview,
+  type PreviewOptions,
   type GitBranch,
   type GitBranchSnapshot,
   type GitLogEntry,
@@ -727,15 +728,15 @@ export class GitRepository {
     path: string,
     signal: AbortSignal,
     contextLines: number = DEFAULT_DIFF_CONTEXT,
+    snapshot?: PreviewOptions["snapshot"],
   ): Promise<FilePreview> {
     throwIfAborted(signal);
     let displayPath = normalizeProjectPath(path);
     try {
       displayPath = validateProjectPath(this.root(), path);
-      const [head, changes] = await Promise.all([
-        this.detectHeadIdentity(signal),
-        this.readStatus(signal),
-      ]);
+      const [head, changes] = snapshot && snapshot.root === this.root()
+        ? [snapshot, snapshot.workspaceChanges] as const
+        : await Promise.all([this.detectHeadIdentity(signal), this.readStatus(signal)]);
       const hasHead = head.hasHead;
       const change = changes.get(displayPath);
       if (!hasHead || change === undefined || change.status === "?") {

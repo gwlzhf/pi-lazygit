@@ -529,7 +529,7 @@ export class ProjectReviewSource implements ReviewSource {
     if (options.mode === "content") {
       return this.factories.createFilesystem(backend.root).preview(path, options.signal);
     }
-    return backend.project.preview(path, options.signal, options.diffContext);
+    return backend.project.preview(path, options.signal, options.diffContext, options.snapshot);
   }
 
   async history(options: RefreshOptions): Promise<GitLogSnapshot> {

@@ -591,6 +591,15 @@ test("uses live status when previewing after inspection", async () => {
   expect(changedPreview).toMatchObject({ kind: "diff" });
   expect(changedPreview.lines).toContain("-base");
   expect(changedPreview.lines).toContain("+changed");
+
+  const signal = new AbortController().signal;
+  const inspection = await repository.inspect(signal);
+  commands.length = 0;
+  const snapshot = { ...inspection, workspaceChanges: inspection.changes };
+  for (let i = 0; i < 2; i++) {
+    expect(await repository.preview("tracked.ts", signal, undefined, snapshot)).toEqual(changedPreview);
+  }
+  expect(commands.map(command => command.split("\0")[0])).toEqual(["diff", "diff"]);
 });
 
 test("previews staged plus unstaged edits together against HEAD", async () => {

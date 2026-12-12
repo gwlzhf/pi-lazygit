@@ -14,7 +14,7 @@ The extension targets the Pi 1.0.4 interactive TUI in Windows PowerShell and Win
 Install the Pi 1.0.4 release:
 
 ```powershell
-pi install git:github.com/gwlzhf/pi-lazygit@v1.0.5
+pi install git:github.com/gwlzhf/pi-lazygit@v1.0.6
 ```
 
 To install the current checkout only for this project, run:
@@ -36,7 +36,7 @@ Bun 1.3.14 or newer is only needed for repository development and tests (`bun in
 Within an interactive Pi session, use either entry point:
 
 - `/files`
-- `Alt+Q`
+- `Ctrl+Alt+D`
 
 Both open the same review panel. Only one panel can be open at a time. Headless, print, RPC, and ACP invocations do not mount the panel; an attempted invocation reports that the interactive UI is unavailable.
 
@@ -97,15 +97,11 @@ The footer reports the active layout and context, for example `split diff · ctx
 
 Diff change masks cover the full rendered row in unified view. In split view, each changed side's mask covers that entire side's row through its gutter, marker, body, and padding, while the unchanged side keeps the context background. The masks use Claude Code's default green/red backgrounds at 100% opacity; press `-` or `=` to lower or raise their opacity in 10% steps. The selected opacity is persisted with the other review settings.
 
-## Live refresh
+## Manual refresh
 
-In Git mode the panel watches the worktree and its Git metadata, so the file list, status markers, and totals follow the repository without a keypress. Edits made by the Agent, another terminal, or an external program all appear on their own.
-
-Watching uses recursive filesystem watches on the worktree, the Git directory, and — in a linked worktree, where `.git` is a file naming its real Git directory — the shared common directory. Object writes, reflog writes, and `*.lock` files are ignored, so fetching, packing, and Git's own intermediate states do not trigger refreshes. Bursts are coalesced with a 150 ms debounce, and a refresh already in flight queues at most one successor rather than stacking.
+The panel does not watch the worktree or Git metadata. After external changes, press `F5` or `r` to reload the file list, status, totals, and selected preview.
 
 Review queries do not refresh the index on disk: Git optional locks and `diff.autoRefreshIndex` are disabled for queries. The baseline index fingerprint is a SHA-256 hash of `git ls-files --stage -z`, covering staged modes, object IDs, merge stages, and paths without calling the index-writing `git write-tree`. Commit/amend still write normally and refresh the panel afterward; idle review no longer creates its own index events.
-
-The watch stops when the panel closes. If it cannot start, or fails later, the footer reports `watch error: …` and the panel remains usable with `F5` or `r`. Filesystem fallback mode has no watch, because there is no Git state to follow.
 
 ## Commit history
 
@@ -125,7 +121,7 @@ The switch runs the equivalent of `git switch --no-guess <branch>` as an argumen
 
 A dirty worktree is left to Git's own safety rules. If your changes carry cleanly to the target branch, Git switches and keeps them. If the switch would overwrite them, Git refuses, your files are untouched, and the sanitized error stays visible in the branch list — the plugin does not retry, stash, or resolve anything on your behalf. Clicking a branch row only selects it, so no single click can move your `HEAD`.
 
-After a successful switch the panel returns to the files view, clears selection state belonging to the old branch, refreshes under the new `HEAD`, and only then restarts the worktree watch. A failed switch keeps you in the branch list with the selection intact.
+After a successful switch the panel returns to the files view, clears selection state belonging to the old branch and refreshes under the new `HEAD`. A failed switch keeps you in the branch list with the selection intact.
 
 Session baselines are per branch. Each branch, detached checkout, or unborn branch gets its own baseline on first visit, so switching branches is not misread as a session-sized edit, and returning to a branch restores its own comparison point. Branch listing and switching are Git-only and unavailable in filesystem fallback mode.
 

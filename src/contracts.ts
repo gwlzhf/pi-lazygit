@@ -268,6 +268,8 @@ export interface WatchOptions {
 }
 
 export interface PreviewOptions {
+  /** Reuse the change list for Git previews; omit for a live status query. */
+  readonly snapshot?: Pick<ProjectSnapshot, "root" | "hasHead" | "workspaceChanges">;
   readonly signal: AbortSignal;
   /** Select a bounded working-tree file preview instead of a Git diff. */
   readonly mode?: "diff" | "content";
